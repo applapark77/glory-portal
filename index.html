@@ -456,6 +456,12 @@
       border-radius: 8px;
       background: #f3f4f6;
     }
+    .jubo-image {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      display: block;
+    }
     .empty-state {
       text-align: center;
       padding: 40px 16px;
@@ -537,8 +543,8 @@
       <!-- 탭 2: 전자주보 -->
       <section id="tab-jubo" class="hidden">
         <div class="section-top">
-          <h2>전자주보</h2>
-          <button type="button" class="btn-outline" onclick="loadJubo(true)">새로고침</button>
+          <h2>전자주보 · 월례회보</h2>
+          <button type="button" class="btn-outline" onclick="loadBulletins(true)">새로고침</button>
         </div>
         <div id="jubo-list"><div class="empty-state">불러오는 중...</div></div>
       </section>
@@ -642,7 +648,8 @@
         <button type="button" class="modal-close" onclick="closeModal('jubo-modal')">&times;</button>
       </div>
       <div class="modal-body" style="padding:10px;">
-        <iframe id="jubo-iframe" class="jubo-iframe" allow="autoplay"></iframe>
+        <iframe id="jubo-iframe" class="jubo-iframe hidden" allow="autoplay"></iframe>
+        <img id="jubo-image" class="jubo-image hidden" alt="전자주보 이미지" />
       </div>
       <div class="modal-footer">
         <a id="jubo-open-new" href="#" target="_blank" rel="noopener" class="btn-outline">새 창으로 크게 보기</a>
@@ -655,15 +662,16 @@
     // 배포된 Apps Script 웹 앱 URL
     const API_URL = 'https://script.google.com/macros/s/AKfycbzXq6hruW4M1NJ_QJ94nz6j8QzFb5VEMyg6QBS1v512gxaDo_USoE4pbIl_d9j4ErBA/exec';
 
-    // 성명 입력 시 자동완성 기능 사용 여부 (끄려면 false로 변경)
+    // 성명 입력 시 자동완성 기능 사용 여부
     const ENABLE_NAME_AUTOCOMPLETE = true;
 
-    const STORAGE_KEY = 'glory_men_portal_auth_v1';
+    const TOKEN_STORAGE_KEY = 'glory_men_portal_token_v2';
 
-    let auth = null;       // { name, last4, user }
-    let memberNames = [];  // 자동완성용 성명 목록
+    let sessionToken = null;
+    let currentMember = null; // { name, org, roleTitle, permission, isOfficer }
+    let memberNames = [];
     let noticesData = [];
-    let juboData = [];
+    let bulletinsData = [];
     let membersData = [];
     let currentOrg = '전체';
     let currentNotice = null;
@@ -678,6 +686,18 @@
       return await res.json();
     }
 
+    function handleAuthExpired(msg) {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      sessionToken = null;
+      currentMember = null;
+      noticesData = [];
+      bulletinsData = [];
+      membersData = [];
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-error').textContent = msg || '세션이 만료되었습니다. 다시 로그인해 주세요.';
+    }
+
     // 초기화
     window.addEventListener('DOMContentLoaded', async () => {
       setupAutocomplete();
@@ -685,16 +705,20 @@
         fetchMemberNames();
       }
 
-      // 저장된 로그인 정보 확인
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
+      // 저장된 세션 토큰 확인
+      const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+      if (savedToken) {
         try {
-          const parsed = JSON.parse(saved);
-          if (parsed.name && parsed.last4) {
-            await performLogin(parsed.name, parsed.last4, true, true);
+          const data = await callApi({ action: 'verifySession', token: savedToken });
+          if (data.ok && data.member) {
+            sessionToken = savedToken;
+            currentMember = data.member;
+            enterApp();
+            return;
           }
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
         } catch (e) {
-          localStorage.removeItem(STORAGE_KEY);
+          // 네트워크 오류 시 로그인 화면 유지
         }
       }
     });
@@ -707,7 +731,7 @@
           memberNames = data.names;
         }
       } catch (e) {
-        // 자동완성 목록 로드 실패 시에도 직접 입력으로 정상 로그인 가능
+        // 자동완성 로드 실패 시에도 직접 입력으로 로그인 가능
       }
     }
 
@@ -753,11 +777,8 @@
       e.preventDefault();
       const name = document.getElementById('input-name').value.trim();
       const last4 = document.getElementById('input-last4').value.trim();
-      const keep = document.getElementById('keep-login').checked;
-      await performLogin(name, last4, keep, false);
-    });
+      const remember = document.getElementById('keep-login').checked;
 
-    async function performLogin(name, last4, keep, isAuto) {
       const btn = document.getElementById('btn-login');
       const errEl = document.getElementById('login-error');
       errEl.textContent = '';
@@ -765,41 +786,38 @@
       btn.textContent = '확인 중...';
 
       try {
-        const data = await callApi({ action: 'login', name, last4 });
-        if (!data.ok) {
-          if (isAuto) {
-            localStorage.removeItem(STORAGE_KEY);
-          } else {
-            errEl.textContent = data.error || '로그인에 실패했습니다.';
-          }
+        const data = await callApi({ action: 'login', name, last4, remember });
+        if (!data.ok || !data.token || !data.member) {
+          errEl.textContent = data.error || '로그인에 실패했습니다.';
           return;
         }
 
-        auth = { name, last4, user: data.user };
-        if (keep) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ name, last4 }));
+        sessionToken = data.token;
+        currentMember = data.member;
+        if (remember) {
+          localStorage.setItem(TOKEN_STORAGE_KEY, sessionToken);
         } else {
-          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
         }
 
         enterApp();
       } catch (err) {
-        if (!isAuto) errEl.textContent = '서버와 연결할 수 없습니다. 인터넷 연결을 확인해 주세요.';
+        errEl.textContent = '서버와 연결할 수 없습니다. 인터넷 연결을 확인해 주세요.';
       } finally {
         btn.disabled = false;
         btn.textContent = '입장하기';
       }
-    }
+    });
 
     function enterApp() {
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('app-screen').classList.remove('hidden');
 
-      const u = auth.user;
+      const m = currentMember;
       document.getElementById('header-user-info').textContent =
-        `${u.name} 님${u.org ? ' · ' + u.org : ''}`;
+        `${m.name} 님${m.org ? ' · ' + m.org : ''}`;
 
-      if (u.isAdmin) {
+      if (m.isOfficer) {
         document.getElementById('admin-badge').classList.remove('hidden');
         document.getElementById('btn-new-notice').classList.remove('hidden');
       } else {
@@ -810,16 +828,25 @@
       loadNotices();
     }
 
-    function logout() {
+    async function logout() {
       if (!confirm('로그아웃 하시겠습니까?')) return;
-      localStorage.removeItem(STORAGE_KEY);
-      auth = null;
+      const oldToken = sessionToken;
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      sessionToken = null;
+      currentMember = null;
       noticesData = [];
-      juboData = [];
+      bulletinsData = [];
       membersData = [];
       document.getElementById('input-last4').value = '';
+      document.getElementById('login-error').textContent = '';
       document.getElementById('app-screen').classList.add('hidden');
       document.getElementById('login-screen').classList.remove('hidden');
+
+      if (oldToken) {
+        try {
+          await callApi({ action: 'logout', token: oldToken });
+        } catch (e) {}
+      }
     }
 
     // 탭 전환
@@ -831,8 +858,8 @@
       btnEl.classList.add('active');
 
       if (tab === 'notices' && noticesData.length === 0) loadNotices();
-      if (tab === 'jubo' && juboData.length === 0) loadJubo();
-      if (tab === 'members' && membersData.length === 0) loadMembers();
+      if (tab === 'jubo' && bulletinsData.length === 0) loadBulletins();
+      if (tab === 'members' && membersData.length === 0) loadDirectory();
     }
 
     // ===== 공지사항 =====
@@ -840,7 +867,8 @@
       const container = document.getElementById('notices-list');
       container.innerHTML = '<div class="empty-state">공지사항을 불러오는 중...</div>';
       try {
-        const data = await callApi({ action: 'getNotices', name: auth.name, last4: auth.last4 });
+        const data = await callApi({ action: 'getNotices', token: sessionToken });
+        if (data.authRequired) return handleAuthExpired(data.error);
         if (!data.ok) throw new Error(data.error);
         noticesData = data.notices || [];
         renderNotices();
@@ -861,7 +889,7 @@
             ${n.pinned ? '<span class="pin-tag">중요</span>' : ''}
             ${escapeHtml(n.title)}
           </div>
-          <div class="notice-meta">${escapeHtml(n.author)} · ${escapeHtml(n.date)}</div>
+          <div class="notice-meta">${escapeHtml(n.author)} · ${escapeHtml(n.createdAt)}</div>
         </div>
       `).join('');
     }
@@ -870,9 +898,9 @@
       currentNotice = noticesData[idx];
       document.getElementById('detail-title').textContent = currentNotice.title;
       document.getElementById('detail-meta').textContent =
-        `${currentNotice.author} · ${currentNotice.date}${currentNotice.pinned ? ' · 상단고정' : ''}`;
+        `${currentNotice.author} · ${currentNotice.createdAt}${currentNotice.pinned ? ' · 상단고정' : ''}`;
       document.getElementById('detail-content').textContent = currentNotice.content;
-      document.getElementById('detail-admin-footer').classList.toggle('hidden', !auth.user.isAdmin);
+      document.getElementById('detail-admin-footer').classList.toggle('hidden', !currentMember.isOfficer);
       document.getElementById('notice-detail-modal').classList.remove('hidden');
     }
 
@@ -891,24 +919,27 @@
     }
 
     async function saveNotice() {
-      const id = document.getElementById('edit-notice-id').value;
+      const id = document.getElementById('edit-notice-id').value.trim();
       const title = document.getElementById('edit-notice-title').value.trim();
       const content = document.getElementById('edit-notice-content').value.trim();
       const pinned = document.getElementById('edit-notice-pinned').checked;
 
-      if (!title) { alert('제목을 입력해 주세요.'); return; }
+      if (!title || !content) {
+        alert('제목과 내용을 모두 입력해 주세요.');
+        return;
+      }
 
       const btn = document.getElementById('btn-save-notice');
       btn.disabled = true;
       btn.textContent = '저장 중...';
 
       try {
-        const data = await callApi({
-          action: 'saveNotice',
-          name: auth.name,
-          last4: auth.last4,
-          notice: { id, title, content, pinned }
-        });
+        const payload = id
+          ? { action: 'updateNotice', token: sessionToken, id, title, content, pinned }
+          : { action: 'createNotice', token: sessionToken, title, content, pinned };
+
+        const data = await callApi(payload);
+        if (data.authRequired) return handleAuthExpired(data.error);
         if (!data.ok) {
           alert(data.error || '저장에 실패했습니다.');
           return;
@@ -928,10 +959,10 @@
       try {
         const data = await callApi({
           action: 'deleteNotice',
-          name: auth.name,
-          last4: auth.last4,
+          token: sessionToken,
           id: currentNotice.id
         });
+        if (data.authRequired) return handleAuthExpired(data.error);
         if (!data.ok) {
           alert(data.error || '삭제에 실패했습니다.');
           return;
@@ -943,55 +974,71 @@
       }
     }
 
-    // ===== 전자주보 =====
-    async function loadJubo(force) {
+    // ===== 전자주보 (월례회보) =====
+    async function loadBulletins() {
       const container = document.getElementById('jubo-list');
-      container.innerHTML = '<div class="empty-state">주보 목록을 불러오는 중...</div>';
+      container.innerHTML = '<div class="empty-state">전자주보 목록을 불러오는 중...</div>';
       try {
-        const data = await callApi({ action: 'getJubo', name: auth.name, last4: auth.last4 });
+        const data = await callApi({ action: 'getBulletins', token: sessionToken });
+        if (data.authRequired) return handleAuthExpired(data.error);
         if (!data.ok) throw new Error(data.error);
-        juboData = data.files || [];
-        renderJubo();
+        bulletinsData = data.bulletins || [];
+        renderBulletins();
       } catch (e) {
         container.innerHTML = `<div class="empty-state">${escapeHtml(e.message)}</div>`;
       }
     }
 
-    function renderJubo() {
+    function renderBulletins() {
       const container = document.getElementById('jubo-list');
-      if (juboData.length === 0) {
+      if (bulletinsData.length === 0) {
         container.innerHTML = '<div class="empty-state">등록된 전자주보 파일이 없습니다.</div>';
         return;
       }
-      container.innerHTML = juboData.map((f, idx) => `
+      container.innerHTML = bulletinsData.map((f, idx) => `
         <div class="card jubo-card">
           <div class="jubo-info">
-            <div class="jubo-name">${f.isPdf ? '📄' : '🖼️'} ${escapeHtml(f.name)}</div>
-            <div class="jubo-date">등록일: ${escapeHtml(f.date)}</div>
+            <div class="jubo-name">${f.fileType === 'pdf' ? '📄' : '🖼️'} ${escapeHtml(f.name)}</div>
+            <div class="jubo-date">등록일: ${escapeHtml(f.updatedAt)}</div>
           </div>
           <div class="jubo-actions">
-            <button type="button" class="btn-small" onclick="openJuboViewer(${idx})">열람</button>
+            <button type="button" class="btn-small" onclick="openBulletinViewer(${idx})">열람</button>
             <a class="btn-outline" href="${f.downloadUrl}" target="_blank" rel="noopener">저장</a>
           </div>
         </div>
       `).join('');
     }
 
-    function openJuboViewer(idx) {
-      const f = juboData[idx];
+    function openBulletinViewer(idx) {
+      const f = bulletinsData[idx];
+      const iframe = document.getElementById('jubo-iframe');
+      const img = document.getElementById('jubo-image');
+
       document.getElementById('jubo-modal-title').textContent = f.name;
-      document.getElementById('jubo-iframe').src = f.previewUrl;
-      document.getElementById('jubo-open-new').href = f.previewUrl;
+      if (f.fileType === 'image') {
+        iframe.classList.add('hidden');
+        iframe.src = 'about:blank';
+        img.src = f.previewUrl;
+        img.classList.remove('hidden');
+      } else {
+        img.classList.add('hidden');
+        img.src = '';
+        iframe.src = f.previewUrl;
+        iframe.classList.remove('hidden');
+      }
+
+      document.getElementById('jubo-open-new').href = f.viewUrl || f.previewUrl;
       document.getElementById('jubo-download').href = f.downloadUrl;
       document.getElementById('jubo-modal').classList.remove('hidden');
     }
 
-    // ===== 주소록 =====
-    async function loadMembers() {
+    // ===== 남전도회 주소록 =====
+    async function loadDirectory() {
       const container = document.getElementById('members-list');
       container.innerHTML = '<div class="empty-state">주소록을 불러오는 중...</div>';
       try {
-        const data = await callApi({ action: 'getMembers', name: auth.name, last4: auth.last4 });
+        const data = await callApi({ action: 'getDirectory', token: sessionToken });
+        if (data.authRequired) return handleAuthExpired(data.error);
         if (!data.ok) throw new Error(data.error);
         membersData = data.members || [];
         renderMembers();
@@ -1014,9 +1061,9 @@
       const filtered = membersData.filter(m => {
         const matchOrg = (currentOrg === '전체' || m.org === currentOrg);
         const matchKey = !keyword ||
-          m.name.toLowerCase().includes(keyword) ||
-          m.info.toLowerCase().includes(keyword) ||
-          m.org.toLowerCase().includes(keyword);
+          (m.name || '').toLowerCase().includes(keyword) ||
+          (m.roleTitle || '').toLowerCase().includes(keyword) ||
+          (m.org || '').toLowerCase().includes(keyword);
         return matchOrg && matchKey;
       });
 
@@ -1028,12 +1075,12 @@
       }
 
       container.innerHTML = filtered.map(m => {
-        const digits = m.phone.replace(/\D/g, '');
+        const digits = String(m.phone || '').replace(/\D/g, '');
         return `
           <div class="card member-card">
             <div>
               <div class="member-name">${escapeHtml(m.name)}</div>
-              <div class="member-sub">${escapeHtml(m.org)}${m.info ? ' · ' + escapeHtml(m.info) : ''}</div>
+              <div class="member-sub">${escapeHtml(m.org)}${m.roleTitle ? ' · ' + escapeHtml(m.roleTitle) : ''}</div>
               <div class="member-phone">${escapeHtml(m.phone)}</div>
             </div>
             ${digits ? `
@@ -1051,6 +1098,7 @@
       document.getElementById(id).classList.add('hidden');
       if (id === 'jubo-modal') {
         document.getElementById('jubo-iframe').src = 'about:blank';
+        document.getElementById('jubo-image').src = '';
       }
     }
 
