@@ -1043,7 +1043,7 @@
         </div>
         <div class="exec-auto-info">
           <div>• 정렬순서: 제1남전도회 → 회장 → 총무 → 회계 순으로 자동 정렬</div>
-          <div>• 임기: 2년 (홀수년도 시작 · <span id="exec-auto-term-preview"></span>)</div>
+          <div>• 임기: 2년 (홀수년도 시작 · 12월 차기 회기 자동 반영 · <span id="exec-auto-term-preview">2027~2028년</span>)</div>
         </div>
       </div>
       <div class="modal-footer">
@@ -1063,28 +1063,13 @@
       <div class="modal-body">
         <div class="form-group">
           <label for="edit-msg-target-select">받는 대상</label>
-          <select id="edit-msg-target-select" class="form-control" onchange="onMessageTargetChange()">
-            <option value="임원진">임원진</option>
+          <select id="edit-msg-target-select" class="form-control">
             <option value="전체">전체 회원</option>
-            <option value="제1남전도회">제1남전도회</option>
-            <option value="제2남전도회">제2남전도회</option>
-            <option value="__CUSTOM__">직접 입력</option>
           </select>
-          <input
-            type="text"
-            id="edit-msg-target-custom"
-            class="form-control hidden"
-            style="margin-top:8px;"
-            placeholder="받는 대상 이름 또는 부서를 입력하세요"
-          />
-        </div>
-        <div class="form-group">
-          <label for="edit-msg-title">제목 *</label>
-          <input type="text" id="edit-msg-title" class="form-control" placeholder="메시지 제목을 입력하세요" />
         </div>
         <div class="form-group" style="margin-bottom:0;">
           <label for="edit-msg-content">내용 *</label>
-          <textarea id="edit-msg-content" class="form-control" rows="6" placeholder="전달할 메시지나 건의사항을 입력하세요"></textarea>
+          <textarea id="edit-msg-content" class="form-control" rows="6" placeholder="전달할 메시지 내용을 입력하세요"></textarea>
         </div>
       </div>
       <div class="modal-footer">
@@ -1115,6 +1100,7 @@
     let executiveCandidates = [];
     let execSsotSync = null;
     let messagesData = [];
+    let messageRecipients = [];
     let executivesLoaded = false;
     let messagesLoaded = false;
     let unreadMessageCount = 0;
@@ -1174,6 +1160,7 @@
       executivesData = [];
       executiveCandidates = [];
       messagesData = [];
+      messageRecipients = [];
       executivesLoaded = false;
       messagesLoaded = false;
       updateUnreadBadge(0);
@@ -1329,6 +1316,7 @@
       executivesData = [];
       executiveCandidates = [];
       messagesData = [];
+      messageRecipients = [];
       executivesLoaded = false;
       messagesLoaded = false;
       updateUnreadBadge(0);
@@ -1627,8 +1615,19 @@
 
     // ===== 임원진 소개 =====
     function calcAutoExecutiveTerm(baseYear) {
-      const y = Number(baseYear) || new Date().getFullYear();
-      const startYear = (y % 2 === 0) ? (y - 1) : y;
+      if (baseYear !== undefined && baseYear !== null && baseYear !== '') {
+        const yExplicit = Number(baseYear);
+        if (!isNaN(yExplicit) && yExplicit > 0) {
+          const s = (yExplicit % 2 === 0) ? (yExplicit - 1) : yExplicit;
+          return `${s}~${s + 1}년`;
+        }
+      }
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = now.getMonth() + 1;
+      // 2년 임기(홀수년도 시작), 짝수년도 12월에는 차기 회기 임기를 자동 반영
+      let startYear = (y % 2 === 0 && m >= 12) ? (y + 1) : ((y % 2 === 0) ? (y - 1) : y);
+      if (startYear < 2027) startYear = 2027;
       return `${startYear}~${startYear + 1}년`;
     }
 
@@ -1952,6 +1951,13 @@
         if (data.authRequired) return handleAuthExpired(data.error);
         if (!data.ok) throw new Error(data.error);
         messagesData = data.messages || [];
+        if (Array.isArray(data.recipients)) {
+          messageRecipients = data.recipients.map(r => ({
+            name: r.name,
+            org: r.org,
+            roleTitle: r.roleTitle
+          }));
+        }
         messagesLoaded = true;
         const count = typeof data.unreadCount === 'number' ? data.unreadCount : computeLocalUnreadCount();
         updateUnreadBadge(count);
@@ -1978,14 +1984,19 @@
         const isNewForMe = !m.isRead && m.author !== myName;
         const statusLabel = m.isRead ? '읽음' : (isNewForMe ? '새 메시지' : '미읽음');
         const statusClass = m.isRead ? 'read' : 'new';
+        const hasTitle = Boolean(String(m.title || '').trim());
+        const targetLabel = m.target || '전체';
+        const headingText = hasTitle
+          ? m.title
+          : (targetLabel === '전체' ? '전체 회원 메시지' : `${targetLabel}님께 보낸 메시지`);
         return `
           <div class="card msg-card ${isNewForMe ? 'unread' : ''}">
             <div class="msg-header-row">
-              <div class="msg-title">${escapeHtml(m.title)}</div>
+              <div class="msg-title">${escapeHtml(headingText)}</div>
               <span class="msg-status-tag ${statusClass}">${statusLabel}</span>
             </div>
             <div class="msg-meta">
-              받는 대상: <strong>${escapeHtml(m.target || '전체')}</strong> · 작성: ${escapeHtml(m.author)} · ${escapeHtml(m.createdAt)}
+              받는 대상: <strong>${escapeHtml(targetLabel)}</strong> · 작성: ${escapeHtml(m.author)} · ${escapeHtml(m.createdAt)}
             </div>
             <div class="msg-body">${escapeHtml(m.content)}</div>
             <div class="msg-actions">
@@ -1997,38 +2008,69 @@
       }).join('');
     }
 
-    function openMessageEditor() {
-      const sel = document.getElementById('edit-msg-target-select');
-      const custom = document.getElementById('edit-msg-target-custom');
-      sel.value = '임원진';
-      custom.value = '';
-      custom.classList.add('hidden');
-      document.getElementById('edit-msg-title').value = '';
-      document.getElementById('edit-msg-content').value = '';
-      document.getElementById('message-editor-modal').classList.remove('hidden');
+    function getPortalMessageRecipients() {
+      const base = messageRecipients.length > 0
+        ? messageRecipients
+        : (executiveCandidates.length > 0
+          ? executiveCandidates
+          : membersData.map(m => ({ name: m.name, org: m.org, roleTitle: m.roleTitle })));
+      return [...base]
+        .filter(m => m && m.name)
+        .sort((a, b) => {
+          const oa = getExecOrgRank(a.org);
+          const ob = getExecOrgRank(b.org);
+          if (oa !== ob) return oa - ob;
+          const orgCmp = String(a.org || '').localeCompare(String(b.org || ''), 'ko');
+          if (orgCmp !== 0) return orgCmp;
+          return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+        });
     }
 
-    function onMessageTargetChange() {
+    function populateMessageRecipientDropdown() {
       const sel = document.getElementById('edit-msg-target-select');
-      const custom = document.getElementById('edit-msg-target-custom');
-      const isCustom = sel.value === '__CUSTOM__';
-      custom.classList.toggle('hidden', !isCustom);
-      if (isCustom) custom.focus();
+      if (!sel) return;
+      const list = getPortalMessageRecipients();
+      let html = '<option value="전체">전체 회원</option>';
+      list.forEach(m => {
+        const displayName = m.roleTitle ? `${m.name} ${m.roleTitle}` : m.name;
+        const label = m.org ? `${displayName} (${m.org})` : displayName;
+        html += `<option value="${escapeHtml(m.name)}">${escapeHtml(label)}</option>`;
+      });
+      sel.innerHTML = html;
+      sel.value = '전체';
+    }
+
+    async function openMessageEditor() {
+      if (!sessionToken) return;
+      if (messageRecipients.length === 0 && executiveCandidates.length === 0 && membersData.length === 0) {
+        try {
+          const data = await callApi({ action: 'getMessageRecipients', token: sessionToken });
+          if (data.authRequired) return handleAuthExpired(data.error);
+          if (data.ok && Array.isArray(data.recipients)) {
+            messageRecipients = data.recipients.map(r => ({
+              name: r.name,
+              org: r.org,
+              roleTitle: r.roleTitle
+            }));
+          }
+        } catch (e) {}
+      }
+      populateMessageRecipientDropdown();
+      document.getElementById('edit-msg-content').value = '';
+      document.getElementById('message-editor-modal').classList.remove('hidden');
+      setTimeout(() => {
+        const contentEl = document.getElementById('edit-msg-content');
+        if (contentEl) contentEl.focus();
+      }, 50);
     }
 
     async function submitMessage() {
       const sel = document.getElementById('edit-msg-target-select');
-      const custom = document.getElementById('edit-msg-target-custom');
-      const target = sel.value === '__CUSTOM__' ? custom.value.trim() : sel.value;
-      const title = document.getElementById('edit-msg-title').value.trim();
+      const target = sel ? sel.value.trim() : '전체';
       const content = document.getElementById('edit-msg-content').value.trim();
 
-      if (sel.value === '__CUSTOM__' && !target) {
-        alert('받는 대상을 입력해 주세요.');
-        return;
-      }
-      if (!title || !content) {
-        alert('제목과 내용을 모두 입력해 주세요.');
+      if (!content) {
+        alert('메시지 내용을 입력해 주세요.');
         return;
       }
 
@@ -2040,8 +2082,8 @@
         const data = await callApi({
           action: 'postMessage',
           token: sessionToken,
-          target: target || '임원진',
-          title,
+          target: target || '전체',
+          title: '',
           content
         });
         if (data.authRequired) return handleAuthExpired(data.error);
@@ -2112,9 +2154,10 @@
       const portalUrl = window.location.origin + window.location.pathname;
       const rawContent = String(m.content || '').trim();
       const summary = rawContent.length > 120 ? rawContent.slice(0, 120) + '...' : rawContent;
+      const cleanTitle = String(m.title || '').trim();
       const shareText =
         `[주영광교회 남전도회 메시지]\n` +
-        `제목: ${m.title}\n` +
+        (cleanTitle ? `제목: ${cleanTitle}\n` : '') +
         `대상: ${m.target || '전체'} | 작성: ${m.author}\n` +
         `내용: ${summary}\n\n` +
         `포털 바로가기: ${portalUrl}`;
@@ -2122,7 +2165,7 @@
       if (navigator.share) {
         try {
           await navigator.share({
-            title: `[남전도회] ${m.title}`,
+            title: cleanTitle ? `[남전도회] ${cleanTitle}` : `[남전도회] ${m.target || '전체'} 메시지`,
             text: shareText,
             url: portalUrl
           });
