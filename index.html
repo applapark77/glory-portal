@@ -715,7 +715,22 @@
     }
     .msg-status-tag.new { background: #fee2e2; color: #b91c1c; }
     .msg-status-tag.sent { background: #dbeafe; color: #1e40af; }
+    .msg-status-tag.sending { background: #fef3c7; color: #92400e; }
     .msg-status-tag.read { background: #e5e7eb; color: #4b5563; }
+    .msg-card.sending { opacity: 0.85; border-left: 4px solid #f59e0b; background: #fffdf5; }
+    .swr-sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      white-space: nowrap;
+    }
     .msg-sent-banner {
       display: flex;
       align-items: center;
@@ -878,7 +893,10 @@
       <section id="tab-notices">
         <div class="section-top">
           <h2>공지사항 · 월례회</h2>
-          <button type="button" id="btn-new-notice" class="btn-small hidden" onclick="openNoticeEditor()">+ 공지 작성</button>
+          <div class="section-actions">
+            <span id="notices-sync-pill" class="swr-sync-pill hidden">↻ 업데이트 중...</span>
+            <button type="button" id="btn-new-notice" class="btn-small hidden" onclick="openNoticeEditor()">+ 공지 작성</button>
+          </div>
         </div>
         <div id="notices-list"><div class="empty-state">불러오는 중...</div></div>
       </section>
@@ -896,7 +914,10 @@
       <section id="tab-members" class="hidden">
         <div class="section-top">
           <h2>남전도회 주소록</h2>
-          <span id="member-count" style="font-size:13px; color:var(--muted);"></span>
+          <div class="section-actions">
+            <span id="members-sync-pill" class="swr-sync-pill hidden">↻ 업데이트 중...</span>
+            <span id="member-count" style="font-size:13px; color:var(--muted);"></span>
+          </div>
         </div>
 
         <div id="dir-ssot-banner" class="ssot-banner connected hidden"></div>
@@ -925,7 +946,8 @@
         <div class="section-top">
           <h2>임원진 소개</h2>
           <div class="section-actions">
-            <button type="button" class="btn-outline" onclick="loadExecutives()">새로고침</button>
+            <span id="exec-sync-pill" class="swr-sync-pill hidden">↻ 업데이트 중...</span>
+            <button type="button" class="btn-outline" onclick="loadExecutives(true)">새로고침</button>
             <button type="button" id="btn-new-executive" class="btn-small hidden" onclick="openExecutiveEditor()">+ 임원 추가</button>
           </div>
         </div>
@@ -938,7 +960,8 @@
         <div class="section-top">
           <h2>메시지 남기기</h2>
           <div class="section-actions">
-            <button type="button" class="btn-outline" onclick="loadMessages(false)">새로고침</button>
+            <span id="msg-sync-pill" class="swr-sync-pill hidden">↻ 업데이트 중...</span>
+            <button type="button" class="btn-outline" onclick="loadMessages(false, true)">새로고침</button>
             <button type="button" class="btn-small" onclick="openMessageEditor()">+ 메시지 작성</button>
           </div>
         </div>
@@ -1124,9 +1147,75 @@
     const ENABLE_NAME_AUTOCOMPLETE = true;
 
     const TOKEN_STORAGE_KEY = 'glory_men_portal_token_v2';
+    const PORTAL_SWR_PREFIX = 'portal_swr_v1::';
+    const PORTAL_SWR_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
     let sessionToken = null;
     let currentMember = null; // { name, org, roleTitle, permission, isOfficer }
+
+    function getPortalSwrScope() {
+      if (!sessionToken || !currentMember || !currentMember.name) return '';
+      return normalizePureName(currentMember.name) || String(currentMember.name).trim();
+    }
+
+    function getPortalSwrKey(bucket) {
+      const scope = getPortalSwrScope();
+      if (!scope || !bucket) return '';
+      return `${PORTAL_SWR_PREFIX}${scope}::${bucket}`;
+    }
+
+    function portalSwrGet(bucket) {
+      const key = getPortalSwrKey(bucket);
+      if (!key) return null;
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.ts !== 'number') return null;
+        if (Date.now() - parsed.ts > PORTAL_SWR_MAX_AGE_MS) {
+          localStorage.removeItem(key);
+          return null;
+        }
+        return parsed.data;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function portalSwrSet(bucket, data) {
+      const key = getPortalSwrKey(bucket);
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data }));
+      } catch (e) {}
+    }
+
+    function portalSwrRemove(bucket) {
+      const key = getPortalSwrKey(bucket);
+      if (!key) return;
+      try { localStorage.removeItem(key); } catch (e) {}
+    }
+
+    function clearPortalSwrCache(keepCurrentUser = false) {
+      const keepPrefix = keepCurrentUser && getPortalSwrScope()
+        ? `${PORTAL_SWR_PREFIX}${getPortalSwrScope()}::`
+        : '';
+      try {
+        const toRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || !k.startsWith(PORTAL_SWR_PREFIX)) continue;
+          if (keepPrefix && k.startsWith(keepPrefix)) continue;
+          toRemove.push(k);
+        }
+        toRemove.forEach(k => localStorage.removeItem(k));
+      } catch (e) {}
+    }
+
+    function setPortalSyncPill(id, visible) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', !visible);
+    }
     let memberNames = [];
     let noticesData = [];
     let bulletinsData = [];
@@ -1188,6 +1277,7 @@
     }
 
     function handleAuthExpired(msg) {
+      clearPortalSwrCache(false);
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       sessionToken = null;
       currentMember = null;
@@ -1338,6 +1428,14 @@
       }
 
       document.getElementById('btn-new-executive').classList.toggle('hidden', !isAdminUser());
+      clearPortalSwrCache(true);
+
+      const cachedMsgs = portalSwrGet('messages');
+      if (cachedMsgs && Array.isArray(cachedMsgs.messages)) {
+        messagesData = cachedMsgs.messages;
+        if (Array.isArray(cachedMsgs.recipients)) messageRecipients = cachedMsgs.recipients;
+        updateUnreadBadge(typeof cachedMsgs.unreadCount === 'number' ? cachedMsgs.unreadCount : computeLocalUnreadCount());
+      }
 
       loadNotices();
       loadMessages(true);
@@ -1346,6 +1444,7 @@
     async function logout() {
       if (!confirm('로그아웃 하시겠습니까?')) return;
       const oldToken = sessionToken;
+      clearPortalSwrCache(false);
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       sessionToken = null;
       currentMember = null;
@@ -1382,14 +1481,14 @@
       const targetBtn = btnEl || document.querySelector(`.nav-btn[data-tab="${tab}"]`);
       if (targetBtn) targetBtn.classList.add('active');
 
-      if (tab === 'notices' && noticesData.length === 0) loadNotices();
+      if (tab === 'notices') loadNotices(false);
       if (tab === 'jubo' && bulletinsData.length === 0) loadBulletins();
-      if (tab === 'executives' && !executivesLoaded) loadExecutives();
+      if (tab === 'executives') loadExecutives(false);
       if (tab === 'messages') {
         renderLastSentBanner();
         loadMessages(false);
       }
-      if (tab === 'members' && membersData.length === 0) loadDirectory();
+      if (tab === 'members') loadDirectory(false);
     }
 
     function openMessagesTab() {
@@ -1398,17 +1497,38 @@
     }
 
     // ===== 공지사항 =====
-    async function loadNotices() {
+    async function loadNotices(forceRefresh = false) {
+      if (!sessionToken) return;
       const container = document.getElementById('notices-list');
-      container.innerHTML = '<div class="empty-state">공지사항을 불러오는 중...</div>';
+      let hasImmediateView = noticesData.length > 0;
+      if (!hasImmediateView) {
+        const cached = portalSwrGet('notices');
+        if (cached && Array.isArray(cached.notices)) {
+          noticesData = cached.notices;
+          renderNotices();
+          hasImmediateView = true;
+        }
+      }
+      if (hasImmediateView) {
+        setPortalSyncPill('notices-sync-pill', true);
+      } else {
+        container.innerHTML = '<div class="empty-state">공지사항을 불러오는 중...</div>';
+      }
       try {
-        const data = await callApi({ action: 'getNotices', token: sessionToken });
+        const data = await callApi({ action: 'getNotices', token: sessionToken, forceRefresh: Boolean(forceRefresh) });
         if (data.authRequired) return handleAuthExpired(data.error);
         if (!data.ok) throw new Error(data.error);
         noticesData = data.notices || [];
+        portalSwrSet('notices', { notices: noticesData });
         renderNotices();
       } catch (e) {
-        container.innerHTML = `<div class="empty-state">${escapeHtml(e.message)}</div>`;
+        if (!hasImmediateView) {
+          container.innerHTML = `<div class="empty-state">${escapeHtml(e.message)}</div>`;
+        } else {
+          showPortalToast('공지 동기화 오류: ' + e.message, 3400);
+        }
+      } finally {
+        setPortalSyncPill('notices-sync-pill', false);
       }
     }
 
@@ -1480,7 +1600,8 @@
           return;
         }
         closeModal('notice-editor-modal');
-        await loadNotices();
+        portalSwrRemove('notices');
+        await loadNotices(true);
       } catch (e) {
         alert('저장 중 오류가 발생했습니다.');
       } finally {
@@ -1503,7 +1624,8 @@
           return;
         }
         closeModal('notice-detail-modal');
-        await loadNotices();
+        portalSwrRemove('notices');
+        await loadNotices(true);
       } catch (e) {
         alert('삭제 중 오류가 발생했습니다.');
       }
@@ -1568,11 +1690,34 @@
     }
 
     // ===== 남전도회 주소록 =====
-    async function loadDirectory() {
+    async function loadDirectory(forceRefresh = false) {
+      if (!sessionToken) return;
       const container = document.getElementById('members-list');
-      container.innerHTML = '<div class="empty-state">주소록을 불러오는 중...</div>';
+      let hasImmediateView = membersData.length > 0;
+      if (!hasImmediateView) {
+        const cached = portalSwrGet('directory');
+        if (cached && Array.isArray(cached.members)) {
+          membersData = cached.members;
+          const dirBanner = document.getElementById('dir-ssot-banner');
+          if (dirBanner) {
+            if (cached.ssotSync && cached.ssotSync.connected) {
+              dirBanner.textContent = '🔗 임원 권한이 전자결재 기관_결재선 기준으로 자동 반영되고 있습니다.';
+              dirBanner.classList.remove('hidden');
+            } else {
+              dirBanner.classList.add('hidden');
+            }
+          }
+          renderMembers();
+          hasImmediateView = true;
+        }
+      }
+      if (hasImmediateView) {
+        setPortalSyncPill('members-sync-pill', true);
+      } else {
+        container.innerHTML = '<div class="empty-state">주소록을 불러오는 중...</div>';
+      }
       try {
-        const data = await callApi({ action: 'getDirectory', token: sessionToken });
+        const data = await callApi({ action: 'getDirectory', token: sessionToken, forceRefresh: Boolean(forceRefresh) });
         if (data.authRequired) return handleAuthExpired(data.error);
         if (!data.ok) throw new Error(data.error);
         membersData = data.members || [];
@@ -1585,9 +1730,16 @@
             dirBanner.classList.add('hidden');
           }
         }
+        portalSwrSet('directory', { members: membersData, ssotSync: data.ssotSync || null });
         renderMembers();
       } catch (e) {
-        container.innerHTML = `<div class="empty-state">${escapeHtml(e.message)}</div>`;
+        if (!hasImmediateView) {
+          container.innerHTML = `<div class="empty-state">${escapeHtml(e.message)}</div>`;
+        } else {
+          showPortalToast('주소록 동기화 오류: ' + e.message, 3400);
+        }
+      } finally {
+        setPortalSyncPill('members-sync-pill', false);
       }
     }
 
@@ -1704,11 +1856,27 @@
       });
     }
 
-    async function loadExecutives() {
+    async function loadExecutives(forceRefresh = false) {
+      if (!sessionToken) return;
       const container = document.getElementById('executives-list');
-      container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">임원진 정보를 불러오는 중...</div>';
+      let hasImmediateView = executivesData.length > 0;
+      if (!hasImmediateView) {
+        const cached = portalSwrGet('executives');
+        if (cached && Array.isArray(cached.executives)) {
+          executivesData = sortExecutivesList(cached.executives);
+          if (Array.isArray(cached.candidates)) executiveCandidates = cached.candidates;
+          execSsotSync = cached.ssotSync || null;
+          renderExecutives();
+          hasImmediateView = true;
+        }
+      }
+      if (hasImmediateView) {
+        setPortalSyncPill('exec-sync-pill', true);
+      } else {
+        container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">임원진 정보를 불러오는 중...</div>';
+      }
       try {
-        const data = await callApi({ action: 'getExecutives', token: sessionToken });
+        const data = await callApi({ action: 'getExecutives', token: sessionToken, forceRefresh: Boolean(forceRefresh) });
         if (data.authRequired) return handleAuthExpired(data.error);
         if (!data.ok) throw new Error(data.error);
         executivesData = sortExecutivesList(data.executives || []);
@@ -1716,10 +1884,21 @@
           executiveCandidates = data.candidates;
         }
         execSsotSync = data.ssotSync || null;
+        portalSwrSet('executives', {
+          executives: executivesData,
+          candidates: executiveCandidates,
+          ssotSync: execSsotSync
+        });
         executivesLoaded = true;
         renderExecutives();
       } catch (e) {
-        container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">${escapeHtml(e.message)}</div>`;
+        if (!hasImmediateView) {
+          container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">${escapeHtml(e.message)}</div>`;
+        } else {
+          showPortalToast('임원진 동기화 오류: ' + e.message, 3400);
+        }
+      } finally {
+        setPortalSyncPill('exec-sync-pill', false);
       }
     }
 
@@ -1939,8 +2118,9 @@
           return;
         }
         closeModal('executive-editor-modal');
+        portalSwrRemove('executives');
         showPortalToast(rowIndex ? '임원 정보가 수정되었습니다.' : '임원이 추가되었습니다.');
-        await loadExecutives();
+        await loadExecutives(true);
       } catch (e) {
         alert('저장 중 오류가 발생했습니다.');
       } finally {
@@ -1969,8 +2149,9 @@
           alert(data.error || '삭제에 실패했습니다.');
           return;
         }
+        portalSwrRemove('executives');
         showPortalToast('임원 정보가 삭제되었습니다.');
-        await loadExecutives();
+        await loadExecutives(true);
       } catch (e) {
         alert('삭제 중 오류가 발생했습니다.');
       }
@@ -2067,11 +2248,26 @@
       }).length;
     }
 
-    async function loadMessages(silent = false) {
+    async function loadMessages(silent = false, forceRefresh = false) {
+      if (!sessionToken) return;
       const container = document.getElementById('messages-list');
+      let hasImmediateView = messagesData.length > 0;
+      if (!hasImmediateView) {
+        const cached = portalSwrGet('messages');
+        if (cached && Array.isArray(cached.messages)) {
+          messagesData = cached.messages;
+          if (Array.isArray(cached.recipients)) messageRecipients = cached.recipients;
+          const cCount = typeof cached.unreadCount === 'number' ? cached.unreadCount : computeLocalUnreadCount();
+          updateUnreadBadge(cCount);
+          if (!silent) renderMessages();
+          hasImmediateView = messagesData.length > 0;
+        }
+      }
       if (!silent) {
         showMessagesErrorBanner('');
-        if (container) {
+        if (hasImmediateView) {
+          setPortalSyncPill('msg-sync-pill', true);
+        } else if (container) {
           container.innerHTML = '<div class="empty-state">메시지를 불러오는 중...</div>';
         }
       }
@@ -2081,7 +2277,9 @@
         if (!data.ok) throw new Error(data.error || '메시지를 불러오지 못했습니다.');
         messagesError = '';
         showMessagesErrorBanner('');
-        messagesData = data.messages || [];
+        const serverMsgs = data.messages || [];
+        const pendingSending = messagesData.filter(m => m && m._sending);
+        messagesData = pendingSending.concat(serverMsgs);
         if (Array.isArray(data.recipients)) {
           messageRecipients = data.recipients.map(r => ({
             name: r.name,
@@ -2092,22 +2290,29 @@
         messagesLoaded = true;
         const count = typeof data.unreadCount === 'number' ? data.unreadCount : computeLocalUnreadCount();
         updateUnreadBadge(count);
+        portalSwrSet('messages', {
+          messages: serverMsgs,
+          recipients: messageRecipients,
+          unreadCount: count
+        });
         renderMessages();
       } catch (e) {
         const errMsg = e && e.message ? e.message : '메시지 불러오기 중 오류가 발생했습니다.';
         messagesError = errMsg;
         if (!silent) {
           showMessagesErrorBanner('메시지 조회 오류: ' + errMsg);
-          if (container) {
+          if (!hasImmediateView && container) {
             container.innerHTML = `
               <div class="empty-state">
                 <div style="color:#b91c1c; margin-bottom:10px;">${escapeHtml(errMsg)}</div>
-                <button type="button" class="btn-outline" onclick="loadMessages(false)">다시 시도</button>
+                <button type="button" class="btn-outline" onclick="loadMessages(false, true)">다시 시도</button>
               </div>
             `;
           }
           showPortalToast('메시지 조회 오류: ' + errMsg, 3800);
         }
+      } finally {
+        setPortalSyncPill('msg-sync-pill', false);
       }
     }
 
@@ -2120,7 +2325,7 @@
           container.innerHTML = `
             <div class="empty-state">
               <div style="color:#b91c1c; margin-bottom:10px;">${escapeHtml(messagesError)}</div>
-              <button type="button" class="btn-outline" onclick="loadMessages(false)">다시 시도</button>
+              <button type="button" class="btn-outline" onclick="loadMessages(false, true)">다시 시도</button>
             </div>
           `;
         } else {
@@ -2131,17 +2336,18 @@
 
       const myName = currentMember ? currentMember.name : '';
       container.innerHTML = messagesData.map((m, idx) => {
-        const isMine = typeof m.isMine === 'boolean' ? m.isMine : isSamePureName(m.author, myName);
-        const isNewForMe = !m.isRead && !isMine;
-        const statusLabel = m.isRead ? '읽음' : (isMine ? '보낸 메시지' : '새 메시지');
-        const statusClass = m.isRead ? 'read' : (isMine ? 'sent' : 'new');
+        const isSending = Boolean(m._sending);
+        const isMine = isSending || (typeof m.isMine === 'boolean' ? m.isMine : isSamePureName(m.author, myName));
+        const isNewForMe = !isSending && !m.isRead && !isMine;
+        const statusLabel = isSending ? '⏳ 전송 중' : (m.isRead ? '읽음' : (isMine ? '보낸 메시지' : '새 메시지'));
+        const statusClass = isSending ? 'sending' : (m.isRead ? 'read' : (isMine ? 'sent' : 'new'));
         const hasTitle = Boolean(String(m.title || '').trim());
         const targetLabel = m.target || '전체';
         const headingText = hasTitle
           ? m.title
           : (targetLabel === '전체' ? '전체 회원 메시지' : `${targetLabel}님께 보낸 메시지`);
         return `
-          <div class="card msg-card ${isNewForMe ? 'unread' : ''}">
+          <div class="card msg-card ${isSending ? 'sending' : (isNewForMe ? 'unread' : '')}">
             <div class="msg-header-row">
               <div class="msg-title">${escapeHtml(headingText)}</div>
               <span class="msg-status-tag ${statusClass}">${statusLabel}</span>
@@ -2151,7 +2357,7 @@
             </div>
             <div class="msg-body">${escapeHtml(m.content)}</div>
             <div class="msg-actions">
-              ${(!m.isRead && !isMine) ? `<button type="button" class="btn-read-check" onclick="markMessageAsRead('${escapeHtml(m.id)}')">✓ 읽음 확인</button>` : ''}
+              ${(!isSending && !m.isRead && !isMine) ? `<button type="button" class="btn-read-check" onclick="markMessageAsRead('${escapeHtml(m.id)}')">✓ 읽음 확인</button>` : ''}
               <button type="button" class="btn-kakao" onclick="shareMessageToKakao(${idx})">💬 카카오톡으로 전달</button>
             </div>
           </div>
@@ -2227,9 +2433,23 @@
         return;
       }
 
-      const btn = document.getElementById('btn-post-message');
-      btn.disabled = true;
-      btn.textContent = '전송 중...';
+      // Optimistic UI: 모달을 즉시 닫고 '전송 중' 항목을 목록 최상단에 즉시 표시
+      const tempId = 'TMP_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      const optimisticMsg = {
+        id: tempId,
+        author: currentMember ? currentMember.name : '',
+        target: target || '전체',
+        title: '',
+        content,
+        createdAt: '전송 중...',
+        isRead: false,
+        isMine: true,
+        _sending: true
+      };
+      closeModal('message-editor-modal');
+      showMessagesErrorBanner('');
+      messagesData = [optimisticMsg, ...messagesData];
+      renderMessages();
 
       try {
         const data = await callApi({
@@ -2239,15 +2459,20 @@
           title: '',
           content
         });
-        if (data.authRequired) return handleAuthExpired(data.error);
+        if (data.authRequired) {
+          messagesData = messagesData.filter(m => m.id !== tempId);
+          return handleAuthExpired(data.error);
+        }
         if (!data.ok) {
           const errMsg = data.error || '메시지 등록에 실패했습니다.';
-          showMessageModalError(errMsg);
-          showPortalToast(errMsg, 3800);
+          messagesData = messagesData.filter(m => m.id !== tempId);
+          renderMessages();
+          showMessagesErrorBanner('메시지 전송 실패: ' + errMsg + ' (전송이 취소되었습니다)');
+          showPortalToast('메시지 전송 실패: ' + errMsg, 4000);
           return;
         }
-        lastSentMessage = data.message || {
-          id: '',
+        const confirmed = data.message || {
+          id: tempId.replace('TMP_', 'M_'),
           author: currentMember ? currentMember.name : '',
           target: target || '전체',
           title: '',
@@ -2256,17 +2481,22 @@
           isRead: false,
           isMine: true
         };
-        closeModal('message-editor-modal');
-        renderLastSentBanner();
+        messagesData = messagesData.map(m => (m.id === tempId ? confirmed : m));
+        lastSentMessage = confirmed;
+        portalSwrSet('messages', {
+          messages: messagesData.filter(m => !m._sending),
+          recipients: messageRecipients,
+          unreadCount: computeLocalUnreadCount()
+        });
+        renderMessages();
         showPortalToast('메시지가 등록되었습니다.');
         await loadMessages(false);
       } catch (e) {
-        const errMsg = '메시지 등록 중 오류가 발생했습니다. (' + (e && e.message ? e.message : '네트워크 오류') + ')';
-        showMessageModalError(errMsg);
-        showPortalToast(errMsg, 3800);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '보내기';
+        const errMsg = e && e.message ? e.message : '네트워크 오류';
+        messagesData = messagesData.filter(m => m.id !== tempId);
+        renderMessages();
+        showMessagesErrorBanner('메시지 전송 오류: ' + errMsg + ' (전송이 취소되었습니다)');
+        showPortalToast('메시지 전송 오류: ' + errMsg, 4000);
       }
     }
 
@@ -2285,7 +2515,13 @@
         }
         const target = messagesData.find(m => m.id === id);
         if (target) target.isRead = true;
-        updateUnreadBadge(computeLocalUnreadCount());
+        const nextUnread = computeLocalUnreadCount();
+        updateUnreadBadge(nextUnread);
+        portalSwrSet('messages', {
+          messages: messagesData.filter(m => !m._sending),
+          recipients: messageRecipients,
+          unreadCount: nextUnread
+        });
         renderMessages();
         showPortalToast('읽음 처리되었습니다.');
       } catch (e) {
