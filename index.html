@@ -605,6 +605,51 @@
       color: var(--muted);
       line-height: 1.6;
     }
+    .ssot-banner {
+      font-size: 12.5px;
+      font-weight: 600;
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .ssot-banner.connected {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+    }
+    .ssot-banner.fallback {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+    }
+    .member-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 2px;
+    }
+    .member-perm-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .member-perm-badge.officer {
+      background: #eef3f9;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+    .member-perm-badge.chief {
+      background: #d97706;
+      color: #fff;
+    }
+    .member-perm-badge.general {
+      background: #f3f4f6;
+      color: var(--muted);
+    }
     .exec-term {
       font-size: 12px;
       color: var(--muted);
@@ -822,6 +867,8 @@
           <span id="member-count" style="font-size:13px; color:var(--muted);"></span>
         </div>
 
+        <div id="dir-ssot-banner" class="ssot-banner connected hidden"></div>
+
         <div class="filter-pills">
           <button type="button" class="pill active" onclick="setOrgFilter('전체', this)">전체</button>
           <button type="button" class="pill" onclick="setOrgFilter('제1남전도회', this)">제1남전도회</button>
@@ -845,8 +892,12 @@
       <section id="tab-executives" class="hidden">
         <div class="section-top">
           <h2>임원진 소개</h2>
-          <button type="button" id="btn-new-executive" class="btn-small hidden" onclick="openExecutiveEditor()">+ 임원 추가</button>
+          <div class="section-actions">
+            <button type="button" class="btn-outline" onclick="loadExecutives()">새로고침</button>
+            <button type="button" id="btn-new-executive" class="btn-small hidden" onclick="openExecutiveEditor()">+ 임원 추가</button>
+          </div>
         </div>
+        <div id="exec-ssot-banner" class="ssot-banner hidden"></div>
         <div id="executives-list" class="exec-grid"><div class="empty-state">불러오는 중...</div></div>
       </section>
 
@@ -1062,6 +1113,7 @@
     let membersData = [];
     let executivesData = [];
     let executiveCandidates = [];
+    let execSsotSync = null;
     let messagesData = [];
     let executivesLoaded = false;
     let messagesLoaded = false;
@@ -1250,7 +1302,9 @@
         `${m.name} 님${m.org ? ' · ' + m.org : ''}`;
 
       if (m.isOfficer) {
-        document.getElementById('admin-badge').classList.remove('hidden');
+        const badgeEl = document.getElementById('admin-badge');
+        badgeEl.textContent = m.isChief ? '총회장' : (m.execRole ? `임원 · ${m.execRole}` : '임원');
+        badgeEl.classList.remove('hidden');
         document.getElementById('btn-new-notice').classList.remove('hidden');
       } else {
         document.getElementById('admin-badge').classList.add('hidden');
@@ -1493,6 +1547,15 @@
         if (data.authRequired) return handleAuthExpired(data.error);
         if (!data.ok) throw new Error(data.error);
         membersData = data.members || [];
+        const dirBanner = document.getElementById('dir-ssot-banner');
+        if (dirBanner) {
+          if (data.ssotSync && data.ssotSync.connected) {
+            dirBanner.textContent = '🔗 임원 권한이 전자결재 기관_결재선 기준으로 자동 반영되고 있습니다.';
+            dirBanner.classList.remove('hidden');
+          } else {
+            dirBanner.classList.add('hidden');
+          }
+        }
         renderMembers();
       } catch (e) {
         container.innerHTML = `<div class="empty-state">${escapeHtml(e.message)}</div>`;
@@ -1515,7 +1578,9 @@
         const matchKey = !keyword ||
           (m.name || '').toLowerCase().includes(keyword) ||
           (m.roleTitle || '').toLowerCase().includes(keyword) ||
-          (m.org || '').toLowerCase().includes(keyword);
+          (m.org || '').toLowerCase().includes(keyword) ||
+          (m.permission || '').toLowerCase().includes(keyword) ||
+          (m.execRole || '').toLowerCase().includes(keyword);
         return matchOrg && matchKey;
       });
 
@@ -1528,10 +1593,24 @@
 
       container.innerHTML = filtered.map(m => {
         const digits = String(m.phone || '').replace(/\D/g, '');
+        const isOfficer = m.permission === '임원';
+        let permBadgeHtml = '<span class="member-perm-badge general">일반</span>';
+        if (isOfficer) {
+          if (m.isChief) {
+            permBadgeHtml = '<span class="member-perm-badge chief">임원 · 총회장</span>';
+          } else if (m.execRole) {
+            permBadgeHtml = `<span class="member-perm-badge officer">임원 · ${escapeHtml(m.execRole)}</span>`;
+          } else {
+            permBadgeHtml = '<span class="member-perm-badge officer">임원</span>';
+          }
+        }
         return `
           <div class="card member-card">
             <div>
-              <div class="member-name">${escapeHtml(m.name)}</div>
+              <div class="member-name-row">
+                <span class="member-name" style="margin-bottom:0;">${escapeHtml(m.name)}</span>
+                ${permBadgeHtml}
+              </div>
               <div class="member-sub">${escapeHtml(m.org)}${m.roleTitle ? ' · ' + escapeHtml(m.roleTitle) : ''}</div>
               <div class="member-phone">${escapeHtml(m.phone)}</div>
             </div>
@@ -1596,6 +1675,7 @@
         if (Array.isArray(data.candidates)) {
           executiveCandidates = data.candidates;
         }
+        execSsotSync = data.ssotSync || null;
         executivesLoaded = true;
         renderExecutives();
       } catch (e) {
@@ -1605,7 +1685,23 @@
 
     function renderExecutives() {
       const container = document.getElementById('executives-list');
-      const canAdmin = isAdminUser();
+      const isReadOnlySsot = Boolean(execSsotSync && execSsotSync.connected);
+      const canManualAdmin = isAdminUser() && !isReadOnlySsot;
+
+      const addBtn = document.getElementById('btn-new-executive');
+      if (addBtn) addBtn.classList.toggle('hidden', !canManualAdmin);
+
+      const banner = document.getElementById('exec-ssot-banner');
+      if (banner) {
+        if (execSsotSync && execSsotSync.notice) {
+          banner.className = 'ssot-banner ' + (isReadOnlySsot ? 'connected' : 'fallback');
+          banner.textContent = (isReadOnlySsot ? '🔗 ' : 'ℹ️ ') + execSsotSync.notice;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
       if (executivesData.length === 0) {
         container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">등록된 임원진 정보가 없습니다.</div>';
         return;
@@ -1625,7 +1721,7 @@
             <div class="exec-name">${escapeHtml(ex.name)}</div>
             ${ex.org ? `<div class="exec-org">${escapeHtml(ex.org)}</div>` : ''}
           </div>
-          ${canAdmin ? `
+          ${canManualAdmin ? `
             <div class="exec-admin-actions">
               <button type="button" class="btn-outline" onclick="editExecutiveByIndex(${idx})">수정</button>
               <button type="button" class="btn-danger" onclick="deleteExecutiveByIndex(${idx})">삭제</button>
