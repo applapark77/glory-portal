@@ -1316,6 +1316,7 @@
             enterApp();
             return;
           }
+          clearPortalSwrCache(false);
           localStorage.removeItem(TOKEN_STORAGE_KEY);
         } catch (e) {
           // 네트워크 오류 시 로그인 화면 유지
@@ -2483,14 +2484,16 @@
         };
         messagesData = messagesData.map(m => (m.id === tempId ? confirmed : m));
         lastSentMessage = confirmed;
+        const nextUnread = computeLocalUnreadCount();
+        updateUnreadBadge(nextUnread);
         portalSwrSet('messages', {
           messages: messagesData.filter(m => !m._sending),
           recipients: messageRecipients,
-          unreadCount: computeLocalUnreadCount()
+          unreadCount: nextUnread
         });
         renderMessages();
         showPortalToast('메시지가 등록되었습니다.');
-        await loadMessages(false);
+        loadMessages(true);
       } catch (e) {
         const errMsg = e && e.message ? e.message : '네트워크 오류';
         messagesData = messagesData.filter(m => m.id !== tempId);
@@ -2501,7 +2504,23 @@
     }
 
     async function markMessageAsRead(id) {
-      if (!id) return;
+      if (!id || !sessionToken) return;
+      const target = messagesData.find(m => m.id === id);
+      const prevRead = target ? Boolean(target.isRead) : false;
+
+      // Optimistic UI: 즉시 읽음 상태 및 배지 반영, 실패 시 원복
+      if (target && !prevRead) {
+        target.isRead = true;
+        const optUnread = computeLocalUnreadCount();
+        updateUnreadBadge(optUnread);
+        portalSwrSet('messages', {
+          messages: messagesData.filter(m => !m._sending),
+          recipients: messageRecipients,
+          unreadCount: optUnread
+        });
+        renderMessages();
+      }
+
       try {
         const data = await callApi({
           action: 'markMessageRead',
@@ -2510,22 +2529,34 @@
         });
         if (data.authRequired) return handleAuthExpired(data.error);
         if (!data.ok) {
-          alert(data.error || '읽음 처리에 실패했습니다.');
+          if (target) {
+            target.isRead = prevRead;
+            const rollbackUnread = computeLocalUnreadCount();
+            updateUnreadBadge(rollbackUnread);
+            portalSwrSet('messages', {
+              messages: messagesData.filter(m => !m._sending),
+              recipients: messageRecipients,
+              unreadCount: rollbackUnread
+            });
+            renderMessages();
+          }
+          showPortalToast(data.error || '읽음 처리에 실패했습니다.', 3600);
           return;
         }
-        const target = messagesData.find(m => m.id === id);
-        if (target) target.isRead = true;
-        const nextUnread = computeLocalUnreadCount();
-        updateUnreadBadge(nextUnread);
-        portalSwrSet('messages', {
-          messages: messagesData.filter(m => !m._sending),
-          recipients: messageRecipients,
-          unreadCount: nextUnread
-        });
-        renderMessages();
         showPortalToast('읽음 처리되었습니다.');
       } catch (e) {
-        alert('읽음 처리 중 오류가 발생했습니다.');
+        if (target) {
+          target.isRead = prevRead;
+          const rollbackUnread = computeLocalUnreadCount();
+          updateUnreadBadge(rollbackUnread);
+          portalSwrSet('messages', {
+            messages: messagesData.filter(m => !m._sending),
+            recipients: messageRecipients,
+            unreadCount: rollbackUnread
+          });
+          renderMessages();
+        }
+        showPortalToast('읽음 처리 중 오류가 발생했습니다.', 3600);
       }
     }
 
