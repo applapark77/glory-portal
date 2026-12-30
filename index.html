@@ -354,7 +354,7 @@
     .btn-call { background: #dcfce7; color: #166534; }
     .btn-sms { background: #e0f2fe; color: #075985; }
 
-    /* 하단 3단 탭 네비게이션 */
+    /* 하단 5단 탭 네비게이션 */
     nav.bottom-nav {
       position: fixed;
       bottom: 0;
@@ -365,25 +365,41 @@
       background: #fff;
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       z-index: 40;
       padding-bottom: env(safe-area-inset-bottom);
     }
     .nav-btn {
+      position: relative;
       background: none;
       border: none;
-      padding: 10px 4px 12px;
+      padding: 9px 2px 11px;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 3px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
       color: var(--muted);
       cursor: pointer;
     }
-    .nav-btn .icon { font-size: 20px; }
+    .nav-btn .icon { font-size: 19px; }
     .nav-btn.active { color: var(--primary); }
+    .nav-badge {
+      position: absolute;
+      top: 5px;
+      right: 12%;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 17px;
+      text-align: center;
+    }
 
     /* 모달 */
     .modal-backdrop {
@@ -468,6 +484,183 @@
       color: var(--muted);
       font-size: 15px;
     }
+
+    /* 상단 새 메시지 배지 */
+    .msg-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--danger);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.45);
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .msg-badge:active { opacity: 0.85; }
+
+    /* 임원진 소개 카드 */
+    .exec-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 480px) {
+      .exec-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .exec-card {
+      margin-bottom: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .exec-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .exec-role-badge {
+      display: inline-block;
+      background: #eef3f9;
+      color: var(--primary);
+      border: 1px solid #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .exec-term {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .exec-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+      margin: 4px 0 2px;
+    }
+    .exec-org {
+      font-size: 13px;
+      color: var(--primary-light);
+      font-weight: 600;
+    }
+    .exec-greeting {
+      background: #f8fafc;
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      color: #374151;
+      white-space: pre-wrap;
+      line-height: 1.55;
+    }
+    .exec-admin-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px solid #f3f4f6;
+    }
+
+    /* 메시지함 */
+    .section-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .msg-card.unread {
+      border-left: 4px solid var(--danger);
+      background: #fffdfb;
+    }
+    .msg-header-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .msg-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .msg-status-tag {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .msg-status-tag.new { background: #fee2e2; color: #b91c1c; }
+    .msg-status-tag.read { background: #e5e7eb; color: #4b5563; }
+    .msg-meta {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .msg-body {
+      font-size: 14.5px;
+      color: var(--text);
+      white-space: pre-wrap;
+      line-height: 1.6;
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .msg-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-kakao {
+      background: #fee500;
+      color: #191919;
+      border: 1px solid #e5cc00;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-kakao:active { opacity: 0.85; }
+    .btn-read-check {
+      background: #eef3f9;
+      color: var(--primary);
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 알림 토스트 */
+    .portal-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      transform: translateX(-50%);
+      background: rgba(17, 24, 39, 0.94);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+      max-width: 90%;
+      text-align: center;
+      z-index: 200;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.22);
+    }
   </style>
 </head>
 <body>
@@ -525,6 +718,9 @@
         <div class="header-sub" id="header-user-info">회원 전용 포털</div>
       </div>
       <div class="user-area">
+        <button type="button" id="msg-unread-badge" class="msg-badge hidden" onclick="openMessagesTab()" title="새 메시지 보기">
+          💬 새 메시지 <span id="msg-unread-count">0</span>건
+        </button>
         <span id="admin-badge" class="admin-badge hidden">임원</span>
         <button type="button" class="btn-logout" onclick="logout()">로그아웃</button>
       </div>
@@ -574,19 +770,49 @@
 
         <div id="members-list"><div class="empty-state">불러오는 중...</div></div>
       </section>
+
+      <!-- 탭 4: 임원진 소개 -->
+      <section id="tab-executives" class="hidden">
+        <div class="section-top">
+          <h2>임원진 소개</h2>
+          <button type="button" id="btn-new-executive" class="btn-small hidden" onclick="openExecutiveEditor()">+ 임원 추가</button>
+        </div>
+        <div id="executives-list" class="exec-grid"><div class="empty-state">불러오는 중...</div></div>
+      </section>
+
+      <!-- 탭 5: 메시지 남기기 -->
+      <section id="tab-messages" class="hidden">
+        <div class="section-top">
+          <h2>메시지 남기기</h2>
+          <div class="section-actions">
+            <button type="button" class="btn-outline" onclick="loadMessages()">새로고침</button>
+            <button type="button" class="btn-small" onclick="openMessageEditor()">+ 메시지 작성</button>
+          </div>
+        </div>
+        <div id="messages-list"><div class="empty-state">불러오는 중...</div></div>
+      </section>
     </main>
 
-    <!-- 하단 3단 네비게이션 -->
+    <!-- 하단 5단 네비게이션 -->
     <nav class="bottom-nav">
-      <button type="button" class="nav-btn active" onclick="switchTab('notices', this)">
+      <button type="button" class="nav-btn active" data-tab="notices" onclick="switchTab('notices', this)">
         <span class="icon">📢</span>
         <span>공지사항</span>
       </button>
-      <button type="button" class="nav-btn" onclick="switchTab('jubo', this)">
+      <button type="button" class="nav-btn" data-tab="jubo" onclick="switchTab('jubo', this)">
         <span class="icon">📖</span>
         <span>전자주보</span>
       </button>
-      <button type="button" class="nav-btn" onclick="switchTab('members', this)">
+      <button type="button" class="nav-btn" data-tab="executives" onclick="switchTab('executives', this)">
+        <span class="icon">👥</span>
+        <span>임원진</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="messages" onclick="switchTab('messages', this)">
+        <span class="icon">💬</span>
+        <span>메시지</span>
+        <span id="nav-msg-badge" class="nav-badge hidden">0</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="members" onclick="switchTab('members', this)">
         <span class="icon">📞</span>
         <span>주소록</span>
       </button>
@@ -658,6 +884,93 @@
     </div>
   </div>
 
+  <!-- ================= 임원진 추가/수정 모달 (관리자 전용) ================= -->
+  <div id="executive-editor-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span id="exec-modal-title">임원 추가</span>
+        <button type="button" class="modal-close" onclick="closeModal('executive-editor-modal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-exec-row" />
+        <input type="hidden" id="edit-exec-orig-role" />
+        <input type="hidden" id="edit-exec-orig-name" />
+        <input type="hidden" id="edit-exec-orig-org" />
+        <div class="form-group">
+          <label for="edit-exec-role">직책 *</label>
+          <input type="text" id="edit-exec-role" class="form-control" placeholder="예: 회장, 총무, 회계" />
+        </div>
+        <div class="form-group">
+          <label for="edit-exec-name">이름 *</label>
+          <input type="text" id="edit-exec-name" class="form-control" placeholder="임원 성명을 입력하세요" />
+        </div>
+        <div class="form-group">
+          <label for="edit-exec-org">소속</label>
+          <input type="text" id="edit-exec-org" class="form-control" placeholder="예: 제1남전도회, 제2남전도회" />
+        </div>
+        <div class="form-group">
+          <label for="edit-exec-term">임기</label>
+          <input type="text" id="edit-exec-term" class="form-control" placeholder="예: 2026년" />
+        </div>
+        <div class="form-group">
+          <label for="edit-exec-order">정렬순서</label>
+          <input type="number" id="edit-exec-order" class="form-control" inputmode="numeric" placeholder="숫자가 작을수록 먼저 표시 (예: 1)" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="edit-exec-greeting">인사말</label>
+          <textarea id="edit-exec-greeting" class="form-control" rows="4" placeholder="회원들에게 전할 인사말을 입력하세요"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline" onclick="closeModal('executive-editor-modal')">취소</button>
+        <button type="button" id="btn-save-executive" class="btn-small" onclick="saveExecutive()">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 메시지 작성 모달 ================= -->
+  <div id="message-editor-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>메시지 남기기</span>
+        <button type="button" class="modal-close" onclick="closeModal('message-editor-modal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="edit-msg-target-select">받는 대상</label>
+          <select id="edit-msg-target-select" class="form-control" onchange="onMessageTargetChange()">
+            <option value="임원진">임원진</option>
+            <option value="전체">전체 회원</option>
+            <option value="제1남전도회">제1남전도회</option>
+            <option value="제2남전도회">제2남전도회</option>
+            <option value="__CUSTOM__">직접 입력</option>
+          </select>
+          <input
+            type="text"
+            id="edit-msg-target-custom"
+            class="form-control hidden"
+            style="margin-top:8px;"
+            placeholder="받는 대상 이름 또는 부서를 입력하세요"
+          />
+        </div>
+        <div class="form-group">
+          <label for="edit-msg-title">제목 *</label>
+          <input type="text" id="edit-msg-title" class="form-control" placeholder="메시지 제목을 입력하세요" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="edit-msg-content">내용 *</label>
+          <textarea id="edit-msg-content" class="form-control" rows="6" placeholder="전달할 메시지나 건의사항을 입력하세요"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline" onclick="closeModal('message-editor-modal')">취소</button>
+        <button type="button" id="btn-post-message" class="btn-small" onclick="submitMessage()">보내기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="portal-toast" class="portal-toast hidden"></div>
+
   <script>
     // 배포된 Apps Script 웹 앱 URL
     const API_URL = 'https://script.google.com/macros/s/AKfycbzXq6hruW4M1NJ_QJ94nz6j8QzFb5VEMyg6QBS1v512gxaDo_USoE4pbIl_d9j4ErBA/exec';
@@ -673,8 +986,46 @@
     let noticesData = [];
     let bulletinsData = [];
     let membersData = [];
+    let executivesData = [];
+    let messagesData = [];
+    let executivesLoaded = false;
+    let messagesLoaded = false;
+    let unreadMessageCount = 0;
+    let portalToastTimer = null;
     let currentOrg = '전체';
     let currentNotice = null;
+
+    function isAdminUser() {
+      if (!currentMember) return false;
+      if (currentMember.isOfficer) return true;
+      const perm = String(currentMember.permission || '').trim();
+      return perm === '임원' || perm === '관리자' || perm === '회장' || perm === '총무';
+    }
+
+    function showPortalToast(msg, ms = 2800) {
+      const el = document.getElementById('portal-toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(portalToastTimer);
+      portalToastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, ms);
+    }
+
+    function updateUnreadBadge(count) {
+      const n = Math.max(0, Number(count) || 0);
+      unreadMessageCount = n;
+      const headerBadge = document.getElementById('msg-unread-badge');
+      const headerCount = document.getElementById('msg-unread-count');
+      const navBadge = document.getElementById('nav-msg-badge');
+      if (headerCount) headerCount.textContent = String(n);
+      if (headerBadge) headerBadge.classList.toggle('hidden', n <= 0);
+      if (navBadge) {
+        navBadge.textContent = n > 99 ? '99+' : String(n);
+        navBadge.classList.toggle('hidden', n <= 0);
+      }
+    }
 
     // 서버 API 호출 (CORS 사전요청 방지를 위해 text/plain 사용)
     async function callApi(payload) {
@@ -693,6 +1044,11 @@
       noticesData = [];
       bulletinsData = [];
       membersData = [];
+      executivesData = [];
+      messagesData = [];
+      executivesLoaded = false;
+      messagesLoaded = false;
+      updateUnreadBadge(0);
       document.getElementById('app-screen').classList.add('hidden');
       document.getElementById('login-screen').classList.remove('hidden');
       document.getElementById('login-error').textContent = msg || '세션이 만료되었습니다. 다시 로그인해 주세요.';
@@ -825,7 +1181,10 @@
         document.getElementById('btn-new-notice').classList.add('hidden');
       }
 
+      document.getElementById('btn-new-executive').classList.toggle('hidden', !isAdminUser());
+
       loadNotices();
+      loadMessages(true);
     }
 
     async function logout() {
@@ -837,6 +1196,11 @@
       noticesData = [];
       bulletinsData = [];
       membersData = [];
+      executivesData = [];
+      messagesData = [];
+      executivesLoaded = false;
+      messagesLoaded = false;
+      updateUnreadBadge(0);
       document.getElementById('input-last4').value = '';
       document.getElementById('login-error').textContent = '';
       document.getElementById('app-screen').classList.add('hidden');
@@ -851,15 +1215,26 @@
 
     // 탭 전환
     function switchTab(tab, btnEl) {
-      ['notices', 'jubo', 'members'].forEach(t => {
+      ['notices', 'jubo', 'executives', 'messages', 'members'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-      btnEl.classList.add('active');
+      const targetBtn = btnEl || document.querySelector(`.nav-btn[data-tab="${tab}"]`);
+      if (targetBtn) targetBtn.classList.add('active');
 
       if (tab === 'notices' && noticesData.length === 0) loadNotices();
       if (tab === 'jubo' && bulletinsData.length === 0) loadBulletins();
+      if (tab === 'executives' && !executivesLoaded) loadExecutives();
+      if (tab === 'messages') {
+        if (!messagesLoaded) loadMessages();
+        else renderMessages();
+      }
       if (tab === 'members' && membersData.length === 0) loadDirectory();
+    }
+
+    function openMessagesTab() {
+      switchTab('messages');
+      loadMessages();
     }
 
     // ===== 공지사항 =====
@@ -1092,6 +1467,360 @@
           </div>
         `;
       }).join('');
+    }
+
+    // ===== 임원진 소개 =====
+    async function loadExecutives() {
+      const container = document.getElementById('executives-list');
+      container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">임원진 정보를 불러오는 중...</div>';
+      try {
+        const data = await callApi({ action: 'getExecutives', token: sessionToken });
+        if (data.authRequired) return handleAuthExpired(data.error);
+        if (!data.ok) throw new Error(data.error);
+        executivesData = data.executives || [];
+        executivesLoaded = true;
+        renderExecutives();
+      } catch (e) {
+        container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    function renderExecutives() {
+      const container = document.getElementById('executives-list');
+      const canAdmin = isAdminUser();
+      if (executivesData.length === 0) {
+        container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">등록된 임원진 정보가 없습니다.</div>';
+        return;
+      }
+
+      container.innerHTML = executivesData.map((ex, idx) => `
+        <div class="card exec-card">
+          <div>
+            <div class="exec-top">
+              <span class="exec-role-badge">${escapeHtml(ex.role || '임원')}</span>
+              ${ex.term ? `<span class="exec-term">임기 ${escapeHtml(ex.term)}</span>` : ''}
+            </div>
+            <div class="exec-name">${escapeHtml(ex.name)}</div>
+            ${ex.org ? `<div class="exec-org">${escapeHtml(ex.org)}</div>` : ''}
+          </div>
+          ${ex.greeting ? `<div class="exec-greeting">${escapeHtml(ex.greeting)}</div>` : ''}
+          ${canAdmin ? `
+            <div class="exec-admin-actions">
+              <button type="button" class="btn-outline" onclick="editExecutiveByIndex(${idx})">수정</button>
+              <button type="button" class="btn-danger" onclick="deleteExecutiveByIndex(${idx})">삭제</button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    function openExecutiveEditor(exec) {
+      if (!isAdminUser()) return;
+      document.getElementById('exec-modal-title').textContent = exec ? '임원 정보 수정' : '임원 추가';
+      document.getElementById('edit-exec-row').value = exec ? (exec.rowIndex || '') : '';
+      document.getElementById('edit-exec-orig-role').value = exec ? (exec.role || '') : '';
+      document.getElementById('edit-exec-orig-name').value = exec ? (exec.name || '') : '';
+      document.getElementById('edit-exec-orig-org').value = exec ? (exec.org || '') : '';
+      document.getElementById('edit-exec-role').value = exec ? (exec.role || '') : '';
+      document.getElementById('edit-exec-name').value = exec ? (exec.name || '') : '';
+      document.getElementById('edit-exec-org').value = exec ? (exec.org || '') : '';
+      document.getElementById('edit-exec-term').value = exec ? (exec.term || '') : '';
+      document.getElementById('edit-exec-order').value = exec && exec.sortOrder !== '' && exec.sortOrder !== undefined ? exec.sortOrder : '';
+      document.getElementById('edit-exec-greeting').value = exec ? (exec.greeting || '') : '';
+      document.getElementById('executive-editor-modal').classList.remove('hidden');
+    }
+
+    function editExecutiveByIndex(idx) {
+      const exec = executivesData[idx];
+      if (exec) openExecutiveEditor(exec);
+    }
+
+    async function saveExecutive() {
+      if (!isAdminUser()) return;
+      const rowIndex = document.getElementById('edit-exec-row').value.trim();
+      const origRole = document.getElementById('edit-exec-orig-role').value.trim();
+      const origName = document.getElementById('edit-exec-orig-name').value.trim();
+      const origOrg = document.getElementById('edit-exec-orig-org').value.trim();
+      const role = document.getElementById('edit-exec-role').value.trim();
+      const name = document.getElementById('edit-exec-name').value.trim();
+      const org = document.getElementById('edit-exec-org').value.trim();
+      const term = document.getElementById('edit-exec-term').value.trim();
+      const sortOrder = document.getElementById('edit-exec-order').value.trim();
+      const greeting = document.getElementById('edit-exec-greeting').value.trim();
+
+      if (!role || !name) {
+        alert('직책과 이름을 모두 입력해 주세요.');
+        return;
+      }
+
+      const btn = document.getElementById('btn-save-executive');
+      btn.disabled = true;
+      btn.textContent = '저장 중...';
+
+      try {
+        const payload = {
+          action: 'saveExecutive',
+          token: sessionToken,
+          role,
+          name,
+          org,
+          term,
+          greeting,
+          sortOrder
+        };
+        if (rowIndex) {
+          payload.rowIndex = Number(rowIndex);
+          payload.origRole = origRole;
+          payload.origName = origName;
+          payload.origOrg = origOrg;
+        }
+        const data = await callApi(payload);
+        if (data.authRequired) return handleAuthExpired(data.error);
+        if (!data.ok) {
+          alert(data.error || '저장에 실패했습니다.');
+          return;
+        }
+        closeModal('executive-editor-modal');
+        showPortalToast(rowIndex ? '임원 정보가 수정되었습니다.' : '임원이 추가되었습니다.');
+        await loadExecutives();
+      } catch (e) {
+        alert('저장 중 오류가 발생했습니다.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '저장하기';
+      }
+    }
+
+    async function deleteExecutiveByIndex(idx) {
+      if (!isAdminUser()) return;
+      const exec = executivesData[idx];
+      if (!exec) return;
+      if (!confirm(`${exec.role || '임원'} ${exec.name} 님 정보를 삭제하시겠습니까?`)) return;
+
+      try {
+        const data = await callApi({
+          action: 'deleteExecutive',
+          token: sessionToken,
+          rowIndex: exec.rowIndex,
+          origRole: exec.role,
+          origName: exec.name,
+          origOrg: exec.org
+        });
+        if (data.authRequired) return handleAuthExpired(data.error);
+        if (!data.ok) {
+          alert(data.error || '삭제에 실패했습니다.');
+          return;
+        }
+        showPortalToast('임원 정보가 삭제되었습니다.');
+        await loadExecutives();
+      } catch (e) {
+        alert('삭제 중 오류가 발생했습니다.');
+      }
+    }
+
+    // ===== 메시지 남기기 =====
+    function computeLocalUnreadCount() {
+      const myName = currentMember ? currentMember.name : '';
+      return messagesData.filter(m => !m.isRead && m.author !== myName).length;
+    }
+
+    async function loadMessages(silent = false) {
+      const container = document.getElementById('messages-list');
+      if (!silent && container) {
+        container.innerHTML = '<div class="empty-state">메시지를 불러오는 중...</div>';
+      }
+      try {
+        const data = await callApi({ action: 'getMessages', token: sessionToken });
+        if (data.authRequired) return handleAuthExpired(data.error);
+        if (!data.ok) throw new Error(data.error);
+        messagesData = data.messages || [];
+        messagesLoaded = true;
+        const count = typeof data.unreadCount === 'number' ? data.unreadCount : computeLocalUnreadCount();
+        updateUnreadBadge(count);
+        if (!silent || !document.getElementById('tab-messages').classList.contains('hidden')) {
+          renderMessages();
+        }
+      } catch (e) {
+        if (!silent && container) {
+          container.innerHTML = `<div class="empty-state">${escapeHtml(e.message)}</div>`;
+        }
+      }
+    }
+
+    function renderMessages() {
+      const container = document.getElementById('messages-list');
+      if (!container) return;
+      if (messagesData.length === 0) {
+        container.innerHTML = '<div class="empty-state">등록된 메시지가 없습니다. 첫 메시지를 남겨보세요.</div>';
+        return;
+      }
+
+      const myName = currentMember ? currentMember.name : '';
+      container.innerHTML = messagesData.map((m, idx) => {
+        const isNewForMe = !m.isRead && m.author !== myName;
+        const statusLabel = m.isRead ? '읽음' : (isNewForMe ? '새 메시지' : '미읽음');
+        const statusClass = m.isRead ? 'read' : 'new';
+        return `
+          <div class="card msg-card ${isNewForMe ? 'unread' : ''}">
+            <div class="msg-header-row">
+              <div class="msg-title">${escapeHtml(m.title)}</div>
+              <span class="msg-status-tag ${statusClass}">${statusLabel}</span>
+            </div>
+            <div class="msg-meta">
+              받는 대상: <strong>${escapeHtml(m.target || '전체')}</strong> · 작성: ${escapeHtml(m.author)} · ${escapeHtml(m.createdAt)}
+            </div>
+            <div class="msg-body">${escapeHtml(m.content)}</div>
+            <div class="msg-actions">
+              ${!m.isRead ? `<button type="button" class="btn-read-check" onclick="markMessageAsRead('${escapeHtml(m.id)}')">✓ 읽음 확인</button>` : ''}
+              <button type="button" class="btn-kakao" onclick="shareMessageToKakao(${idx})">💬 카카오톡으로 전달</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openMessageEditor() {
+      const sel = document.getElementById('edit-msg-target-select');
+      const custom = document.getElementById('edit-msg-target-custom');
+      sel.value = '임원진';
+      custom.value = '';
+      custom.classList.add('hidden');
+      document.getElementById('edit-msg-title').value = '';
+      document.getElementById('edit-msg-content').value = '';
+      document.getElementById('message-editor-modal').classList.remove('hidden');
+    }
+
+    function onMessageTargetChange() {
+      const sel = document.getElementById('edit-msg-target-select');
+      const custom = document.getElementById('edit-msg-target-custom');
+      const isCustom = sel.value === '__CUSTOM__';
+      custom.classList.toggle('hidden', !isCustom);
+      if (isCustom) custom.focus();
+    }
+
+    async function submitMessage() {
+      const sel = document.getElementById('edit-msg-target-select');
+      const custom = document.getElementById('edit-msg-target-custom');
+      const target = sel.value === '__CUSTOM__' ? custom.value.trim() : sel.value;
+      const title = document.getElementById('edit-msg-title').value.trim();
+      const content = document.getElementById('edit-msg-content').value.trim();
+
+      if (sel.value === '__CUSTOM__' && !target) {
+        alert('받는 대상을 입력해 주세요.');
+        return;
+      }
+      if (!title || !content) {
+        alert('제목과 내용을 모두 입력해 주세요.');
+        return;
+      }
+
+      const btn = document.getElementById('btn-post-message');
+      btn.disabled = true;
+      btn.textContent = '전송 중...';
+
+      try {
+        const data = await callApi({
+          action: 'postMessage',
+          token: sessionToken,
+          target: target || '임원진',
+          title,
+          content
+        });
+        if (data.authRequired) return handleAuthExpired(data.error);
+        if (!data.ok) {
+          alert(data.error || '메시지 등록에 실패했습니다.');
+          return;
+        }
+        closeModal('message-editor-modal');
+        showPortalToast('메시지가 등록되었습니다.');
+        await loadMessages();
+      } catch (e) {
+        alert('메시지 등록 중 오류가 발생했습니다.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '보내기';
+      }
+    }
+
+    async function markMessageAsRead(id) {
+      if (!id) return;
+      try {
+        const data = await callApi({
+          action: 'markMessageRead',
+          token: sessionToken,
+          id
+        });
+        if (data.authRequired) return handleAuthExpired(data.error);
+        if (!data.ok) {
+          alert(data.error || '읽음 처리에 실패했습니다.');
+          return;
+        }
+        const target = messagesData.find(m => m.id === id);
+        if (target) target.isRead = true;
+        updateUnreadBadge(computeLocalUnreadCount());
+        renderMessages();
+        showPortalToast('읽음 처리되었습니다.');
+      } catch (e) {
+        alert('읽음 처리 중 오류가 발생했습니다.');
+      }
+    }
+
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (e) {}
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function shareMessageToKakao(idx) {
+      const m = messagesData[idx];
+      if (!m) return;
+      const portalUrl = window.location.origin + window.location.pathname;
+      const rawContent = String(m.content || '').trim();
+      const summary = rawContent.length > 120 ? rawContent.slice(0, 120) + '...' : rawContent;
+      const shareText =
+        `[주영광교회 남전도회 메시지]\n` +
+        `제목: ${m.title}\n` +
+        `대상: ${m.target || '전체'} | 작성: ${m.author}\n` +
+        `내용: ${summary}\n\n` +
+        `포털 바로가기: ${portalUrl}`;
+
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: `[남전도회] ${m.title}`,
+            text: shareText,
+            url: portalUrl
+          });
+          showPortalToast('공유 창을 열었습니다.');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      const copied = await copyTextToClipboard(shareText);
+      if (copied) {
+        showPortalToast('메시지 요약과 포털 주소를 복사했습니다. 카카오톡에 붙여넣어 전달해 주세요.', 3800);
+      } else {
+        prompt('아래 내용을 복사해 카카오톡에 붙여넣어 주세요.', shareText);
+      }
     }
 
     function closeModal(id) {
